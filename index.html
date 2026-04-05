@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Мои ИИ персонажи</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body {
+            font-family: system-ui;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .card {
+            background: white;
+            border-radius: 24px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        h1 {
+            text-align: center;
+            margin: 0 0 20px 0;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 12px;
+            font-size: 16px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        .delete {
+            background: #ef4444;
+        }
+        .character {
+            background: white;
+            border-radius: 16px;
+            padding: 15px;
+            margin-bottom: 12px;
+        }
+        .char-name {
+            font-size: 18px;
+            font-weight: bold;
+        }
+        .char-desc {
+            color: #666;
+            font-size: 14px;
+            margin: 5px 0;
+        }
+        .chat {
+            background: #f5f5f5;
+            border-radius: 12px;
+            padding: 10px;
+            margin-top: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .user {
+            color: #667eea;
+            font-weight: bold;
+        }
+        .bot {
+            color: #764ba2;
+        }
+        .flex {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .flex input {
+            flex: 1;
+            margin-bottom: 0;
+        }
+        .flex button {
+            width: auto;
+            margin-top: 0;
+            padding: 12px 16px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="card">
+        <h1>✨ Создай персонажа</h1>
+        <input type="text" id="name" placeholder="Имя персонажа">
+        <textarea id="personality" rows="3" placeholder="Характер персонажа"></textarea>
+        <textarea id="greeting" rows="2" placeholder="Приветственное сообщение"></textarea>
+        <button onclick="createChar()">🌟 Создать</button>
+    </div>
+    <div id="list"></div>
+</div>
+
+<script>
+    let chars = [];
+
+    function save() {
+        localStorage.setItem('my_chars', JSON.stringify(chars));
+        render();
+    }
+
+    function load() {
+        let saved = localStorage.getItem('my_chars');
+        if (saved) chars = JSON.parse(saved);
+        render();
+    }
+
+    function createChar() {
+        let name = document.getElementById('name').value.trim();
+        let personality = document.getElementById('personality').value.trim();
+        let greeting = document.getElementById('greeting').value.trim();
+        if (!name || !personality) {
+            alert('Заполните имя и характер');
+            return;
+        }
+        let newChar = {
+            id: Date.now(),
+            name: name,
+            personality: personality,
+            greeting: greeting || 'Привет!',
+            messages: [{ role: 'bot', text: greeting || 'Привет!' }]
+        };
+        chars.push(newChar);
+        save();
+        document.getElementById('name').value = '';
+        document.getElementById('personality').value = '';
+        document.getElementById('greeting').value = '';
+    }
+
+    function deleteChar(id) {
+        chars = chars.filter(c => c.id !== id);
+        save();
+    }
+
+    function send(id, inputId) {
+        let char = chars.find(c => c.id === id);
+        if (!char) return;
+        let input = document.getElementById(inputId);
+        let msg = input.value.trim();
+        if (!msg) return;
+
+        char.messages.push({ role: 'user', text: msg });
+        
+        let reply = generateReply(char, msg);
+        char.messages.push({ role: 'bot', text: reply });
+        
+        save();
+        input.value = '';
+        let chatDiv = document.getElementById('chat-' + id);
+        if (chatDiv) chatDiv.scrollTop = chatDiv.scrollHeight;
+    }
+
+    function generateReply(char, msg) {
+        let name = char.name;
+        let lowerMsg = msg.toLowerCase();
+        
+        if (lowerMsg.includes('привет')) {
+            return `*${name} улыбается* Привет! ${char.greeting}`;
+        } else if (lowerMsg.includes('как дела')) {
+            return `*${name}* У меня всё отлично! А у тебя?`;
+        } else if (lowerMsg.includes('помощь')) {
+            return `*${name}* Просто напиши что-нибудь, я отвечу!`;
+        } else if (lowerMsg.includes('пока')) {
+            return `*${name} машет* Пока! Заходи ещё! 🌟`;
+        } else {
+            return `*${name} внимательно слушает* Расскажи ещё... ${char.personality.substring(0, 60)}...`;
+        }
+    }
+
+    function render() {
+        let container = document.getElementById('list');
+        if (chars.length === 0) {
+            container.innerHTML = '<div class="card" style="text-align:center">Создайте первого персонажа 🎉</div>';
+            return;
+        }
+        container.innerHTML = chars.map(c => `
+            <div class="character">
+                <div class="char-name">🎭 ${escapeHtml(c.name)}</div>
+                <div class="char-desc">📝 ${escapeHtml(c.personality.substring(0, 80))}</div>
+                <div class="chat" id="chat-${c.id}">
+                    ${c.messages.map(m => `
+                        <div><span class="${m.role === 'user' ? 'user' : 'bot'}">${m.role === 'user' ? '👤 Вы' : '🤖 ' + escapeHtml(c.name)}:</span> ${escapeHtml(m.text)}</div>
+                    `).join('')}
+                </div>
+                <div class="flex">
+                    <input type="text" id="input-${c.id}" placeholder="Напиши сообщение..." onkeypress="if(event.key==='Enter') send(${c.id}, 'input-${c.id}')">
+                    <button onclick="send(${c.id}, 'input-${c.id}')">💬</button>
+                </div>
+                <button class="delete" onclick="deleteChar(${c.id})">🗑 Удалить</button>
+            </div>
+        `).join('');
+    }
+
+    function escapeHtml(text) {
+        let div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    load();
+</script>
+</body>
+</html>
